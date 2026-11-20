@@ -52,7 +52,7 @@ class EnlargeLyricsTests(unittest.TestCase):
                 "ALERT_LOG": str(folder / "alert.log"),
                 "PYTHONDONTWRITEBYTECODE": "1",
             }
-            output_stem = source.stem + (
+            output_stem = "Another Choir's Score" + (
                 " - Alto Lyrics Extra Large Highlighted - test-timestamp"
             )
             for suffix in ("", " (2)"):

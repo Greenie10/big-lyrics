@@ -312,6 +312,11 @@ def enlarge(
     return regions
 
 
+def initial_capitals(text: str) -> str:
+    """Capitalise the first letter of each space-separated word, keeping the rest."""
+    return " ".join(word[:1].upper() + word[1:] for word in text.split(" "))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Original, unmodified PDF")
@@ -356,7 +361,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     output_path = args.output or args.input.with_name(
-        f"{args.input.stem} - Alto Lyrics Extra Large"
+        f"{initial_capitals(args.input.stem)} - Alto Lyrics Extra Large"
         f"{' Highlighted' if args.highlight else ''}.pdf"
     )
     try:

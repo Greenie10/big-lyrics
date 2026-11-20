@@ -29,7 +29,7 @@ You can also launch the same picker from this folder:
 
 It automatically uses the local Python environment, creates a new
 yellow-highlighted PDF **beside the selected score**, and opens it in Preview.
-Output filenames include the date and time; a numbered suffix prevents
+Output filenames use Initial Capitals for the score's name and include the date and time; a numbered suffix prevents
 collisions if you run it again within the same second. Existing PDFs are never
 overwritten. Cancelling the picker exits without creating anything.
 On success, Finder also reveals the new PDF. If processing fails, an alert

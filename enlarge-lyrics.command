@@ -35,7 +35,9 @@ if [[ -z "$input" ]]; then
     exit 0
 fi
 
-stem="${input%.*} - Alto Lyrics Extra Large Highlighted - $(date '+%Y-%m-%d %H-%M-%S')"
+name=$(basename -- "${input%.*}")
+title=$("$python" -c 'import sys; from enlarge_alto_lyrics import initial_capitals; print(initial_capitals(sys.argv[1]))' "$name")
+stem="$(dirname -- "$input")/$title - Alto Lyrics Extra Large Highlighted - $(date '+%Y-%m-%d %H-%M-%S')"
 output="$stem.pdf"
 number=2
 while [[ -e "$output" ]]; do
