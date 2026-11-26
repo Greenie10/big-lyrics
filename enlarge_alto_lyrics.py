@@ -40,6 +40,7 @@ def parse_color(value: str | tuple[float, float, float] | list[float]) -> tuple[
             "red": (1.0, 0.0, 0.0),
             "yellow": (1.0, 1.0, 0.0),
             "blue": (0.0, 0.0, 1.0),
+            "green": (0.0, 0.6, 0.0),
             "black": (0.0, 0.0, 0.0),
             "white": (1.0, 1.0, 1.0),
         }
@@ -86,7 +87,11 @@ def find_numeric_annotations(document: pymupdf.Document) -> list[NumericAnnotati
             if origin_x > width * 0.72 and origin_y < height * 0.18:
                 kind = "page"
             elif origin_x < width * 0.25 and origin_y > 20 and origin_y < height * 0.9:
-                kind = "bar"
+                # Check if this is actually a page number at the top left (single digit near top)
+                if len(text) == 1 and origin_y < 60:
+                    kind = "page"
+                else:
+                    kind = "bar"
             else:
                 continue
             key = (page_number, kind, text, round(origin_x), round(origin_y))
@@ -185,6 +190,7 @@ def enlarge(
     page_number_size: float = 32.0,
     bar_number_size: float = 32.0,
     bar_number_color: str | tuple[float, float, float] | list[float] = "pink",
+    page_number_color: str | tuple[float, float, float] | list[float] = "green",
 ) -> list[LyricRegion]:
     if input_path.resolve() == output_path.resolve():
         raise ValueError("The output must not overwrite the input.")
@@ -275,34 +281,53 @@ def enlarge(
                                 b"q /LyricsMultiply gs /fullpage Do Q",
                             )
             for annotation in find_numeric_annotations(output):
-                if annotation.kind == "page" and page_number_size <= 0:
-                    continue
-                if annotation.kind == "bar" and bar_number_size <= 0:
-                    continue
-                page = output[annotation.page_number]
+                if annotation.kind == "page":
+                    continue  # Skip page numbers entirely
                 if annotation.kind == "bar":
-                    pad_x = 10
-                    pad_y = 8
-                    highlight_rect = annotation.span + (-pad_x, -pad_y, pad_x, pad_y)
-                    highlight_rect.intersect(page.rect)
-                    page.draw_rect(
+                    if bar_number_size <= 0:
+                        continue
+                    pad_left = 10
+                    pad_top = 20
+                    pad_right = 20
+                    pad_bottom = 8
+                    highlight_rect = annotation.span + (-pad_left, -pad_top, pad_right, pad_bottom)
+                    highlight_rect.intersect(output[annotation.page_number].rect)
+                    output[annotation.page_number].draw_rect(
                         highlight_rect,
                         color=None,
                         fill=parse_color(bar_number_color),
                     )
-                    page.insert_text(
+                    output[annotation.page_number].insert_text(
                         (annotation.span.x0 - 2, annotation.span.y1),
                         annotation.text,
                         fontsize=bar_number_size,
                         color=(0, 0, 0),
                     )
-                else:
-                    right_x = page.rect.width - 28 - max(0, len(annotation.text) * 8)
+            
+            # Add large green page numbers to all pages on the top right with white background
+            if page_number_size > 0:
+                for page_idx in range(len(output)):
+                    page = output[page_idx]
+                    page_num_text = str(page_idx + 1)
+                    right_x = page.rect.width - 50
+                    top_y = 40
+                    
+                    # Draw white background rectangle behind the page number
+                    # Extend only 1/3 of the way down to obscure any original page numbers
+                    bg_rect = pymupdf.Rect(
+                        right_x - 10,
+                        top_y - 5,
+                        page.rect.width - 5,
+                        top_y + 20
+                    )
+                    page.draw_rect(bg_rect, color=None, fill=(1, 1, 1))
+                    
+                    # Draw the green page number on top
                     page.insert_text(
-                        (right_x, 24),
-                        annotation.text,
+                        (right_x, top_y),
+                        page_num_text,
                         fontsize=page_number_size,
-                        color=(0, 0, 0),
+                        color=parse_color(page_number_color),
                     )
             output.save(output_path, garbage=4, deflate=True)
     with pymupdf.open(output_path) as result:
@@ -359,6 +384,10 @@ def main() -> None:
         "--bar-number-color", default="pink",
         help="Colour for bar numbers (for example: pink, #ff80c0, 1,0.5,0.8)",
     )
+    parser.add_argument(
+        "--page-number-color", default="green",
+        help="Colour for page numbers (for example: green, #00aa00, 0,0.6,0)",
+    )
     args = parser.parse_args()
     output_path = args.output or args.input.with_name(
         f"{initial_capitals(args.input.stem)} - Alto Lyrics Extra Large"
@@ -375,6 +404,7 @@ def main() -> None:
             page_number_size=args.page_number_size,
             bar_number_size=args.bar_number_size,
             bar_number_color=args.bar_number_color,
+        page_number_color=args.page_number_color,
         )
     except (ValueError, OSError, RuntimeError) as error:
         parser.exit(1, f"Error: {error}\n")
