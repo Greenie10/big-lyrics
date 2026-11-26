@@ -87,8 +87,9 @@ def find_numeric_annotations(document: pymupdf.Document) -> list[NumericAnnotati
             if origin_x > width * 0.72 and origin_y < height * 0.18:
                 kind = "page"
             elif origin_x < width * 0.25 and origin_y > 20 and origin_y < height * 0.9:
-                # Check if this is actually a page number at the top left (single digit near top)
-                if len(text) == 1 and origin_y < 60:
+                # Check if this is actually a page number at the top left
+                # Page numbers appear very near top (y < 95) and are single digit
+                if len(text) == 1 and origin_y < 95:
                     kind = "page"
                 else:
                     kind = "bar"
@@ -237,7 +238,13 @@ def enlarge(
                     )
                 page.draw_rect(region.clip, color=None, fill=(1, 1, 1))
                 if highlight:
-                    band = destination + (-2, -0.5, 2, 0.5)
+                    # Create a highlight band that spans the full width of the page
+                    band = pymupdf.Rect(
+                        0,  # Start from left edge
+                        destination.y0 - 0.5,
+                        page.rect.width,  # Extend to right edge
+                        destination.y1 + 0.5
+                    )
                     band.intersect(page.rect)
                     page.draw_rect(band, color=None, fill=(1, 1, 0.6))
                 clips = (region.clip,) if width == 1 else region.word_clips
@@ -285,6 +292,9 @@ def enlarge(
                     continue  # Skip page numbers entirely
                 if annotation.kind == "bar":
                     if bar_number_size <= 0:
+                        continue
+                    # Check if this bar number is unusually large (already processed)
+                    if annotation.span.width > 50 or annotation.span.height > 50:
                         continue
                     pad_left = 10
                     pad_top = 20
